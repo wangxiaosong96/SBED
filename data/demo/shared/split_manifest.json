@@ -1,0 +1,57 @@
+{
+  "algorithm": "randomized-coverage-reserve-then-class-stratified-holdout",
+  "split_seed": 17,
+  "reserved_training_edges": 33,
+  "protocol": "shared",
+  "requested_val_fraction": 0.1,
+  "requested_test_fraction": 0.1,
+  "requested_context_fraction": null,
+  "source_path": "data/demo/synthetic_edges.csv",
+  "source_sha256": "80da16f312fa413118d97b487af6d9c37f1ef9a8c355cf5821c086f0132181ba",
+  "filtering": {
+    "input_rows": 284,
+    "exact_duplicates": 0,
+    "excluded_ratings": 0,
+    "conflicting_pairs": 0,
+    "retained_pairs": 284
+  },
+  "parsing_options": {},
+  "coverage": {
+    "train": {
+      "missing_users": 0,
+      "missing_items": 0
+    },
+    "val": {
+      "missing_users": 0,
+      "missing_items": 0
+    },
+    "test": {
+      "missing_users": 0,
+      "missing_items": 0
+    }
+  },
+  "counts": {
+    "train": {
+      "total": 226,
+      "positive": 119,
+      "negative": 107
+    },
+    "val": {
+      "total": 29,
+      "positive": 15,
+      "negative": 14
+    },
+    "test": {
+      "total": 29,
+      "positive": 15,
+      "negative": 14
+    }
+  },
+  "files": {
+    "train.csv": "26d3447dee7ff7be8a7ecbd15fd84fbbe58f2422f64f17ebfa101019df1be8b5",
+    "val.csv": "128ebb52e103c59650075c21091786efcc930afd9f8c3255e305d20d733fab99",
+    "test.csv": "7aae377c6acafcc0247fc36299c0e634f9434a384ac05d35b7ba49854d449d02"
+  },
+  "data_origin": "synthetic procedural engineering example; not a benchmark dataset",
+  "generator_seed": 123
+}
