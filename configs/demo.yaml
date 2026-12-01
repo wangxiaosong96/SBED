@@ -1,0 +1,15 @@
+dataset: synthetic_demo
+configuration_status: synthetic_engineering_example_only
+split_dir: data/demo/shared
+output_dir: outputs/demo
+svd_rank: 8
+samples: 50
+k_cross: 4
+k_same: 4
+max_epochs: 30
+patience: 10
+threads: 1
+device: cpu
+seed_model: 42
+seed_forest: 23
+seed_svd: 19
