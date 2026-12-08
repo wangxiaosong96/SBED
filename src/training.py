@@ -2,45 +2,18 @@ from __future__ import annotations
 from pathlib import Path
 import csv
 import random
-import threading
 import time
 import numpy as np
-import psutil
 from scipy import sparse
 import torch
 import torch.nn.functional as F
 from . import __version__
 from .data import load_splits
-from .io import write_json, read_json, write_csv, versions
+from .io import write_json, read_json, write_csv
+from .measurement import TrialMeasurement, synchronize
 from .metrics import evaluate, choose_threshold, ec_coverage
 from .model import SBED
 from .preprocessing import preprocess, compatibility
-
-
-class PeakRSS:
-    """Process RSS sampled throughout preprocessing, training, and scoring."""
-    def __init__(self):
-        self.process = psutil.Process()
-        self.peak = self.process.memory_info().rss
-        self.stop_event = threading.Event()
-        self.thread = threading.Thread(target=self._loop, daemon=True)
-
-    def _loop(self):
-        while not self.stop_event.wait(0.01):
-            self.peak = max(self.peak, self.process.memory_info().rss)
-
-    def __enter__(self):
-        self.thread.start()
-        return self
-
-    def mark(self):
-        self.peak = max(self.peak, self.process.memory_info().rss)
-        return int(self.peak)
-
-    def __exit__(self, *args):
-        self.mark()
-        self.stop_event.set()
-        self.thread.join()
 
 
 def set_seed(config):
@@ -53,11 +26,6 @@ def set_seed(config):
     torch.use_deterministic_algorithms(config["deterministic"])
     if hasattr(torch.backends, "cudnn"):
         torch.backends.cudnn.benchmark = False
-
-
-def synchronize(device):
-    if device.type == "cuda":
-        torch.cuda.synchronize(device)
 
 
 def predict_probabilities(model, encoded, coefficients, batch_size, device):
@@ -88,16 +56,11 @@ def train(config):
     context = encoded.get("context", encoded["train"])
     supervision_name = "supervision" if "supervision" in encoded else "train"
     supervision = encoded[supervision_name]
-    if device.type == "cuda":
-        torch.cuda.reset_peak_memory_stats(device)
     timings = {}
-    with PeakRSS() as memory:
-        synchronize(device)
-        total_start = time.perf_counter()
+    with TrialMeasurement(device) as measurement:
         start = time.perf_counter()
         x, cross, same, diagonal, qbar, qhat, prep_info = preprocess(context, n_users, n_items, config)
         timings["preprocessing_seconds"] = time.perf_counter() - start
-        preprocessing_peak = memory.mark()
         coefficients = {name: compatibility(qbar, es, n_users) for name, es in encoded.items()}
         model = SBED(x, n_users, cross, same, diagonal, config).to(device)
         optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"], weight_decay=config["weight_decay"])
@@ -111,7 +74,7 @@ def train(config):
         generator = np.random.default_rng(config["seed_model"])
         history, best_state = [], None
         best_auc, best_epoch, stale = -np.inf, 0, 0
-        synchronize(device)
+        preprocessing_peak = measurement.mark("preprocess_setup_s")
         start_training = time.perf_counter()
         for epoch in range(1, config["max_epochs"] + 1):
             synchronize(device)
@@ -153,43 +116,42 @@ def train(config):
         if best_state is None:
             raise RuntimeError("No valid validation checkpoint")
         model.load_state_dict(best_state)
-        synchronize(device)
-        scoring_start = time.perf_counter()
         val_prob = predict_probabilities(model, encoded["val"], coefficients["val"], config["batch_size"], device)
         threshold = choose_threshold(encoded["val"][:, 2], val_prob) if config["threshold_mode"] == "validation_macro_f1" else config["threshold"]
-        probabilities, metrics = {"val": val_prob}, {}
-        test_start = None
-        test_seconds = None
-        for name in (supervision_name, "val", "test"):
-            if name == "test":
-                synchronize(device)
-                test_start = time.perf_counter()
-            if name not in probabilities:
-                probabilities[name] = predict_probabilities(model, encoded[name], coefficients[name], config["batch_size"], device)
-            if name == "test":
-                synchronize(device)
-                test_seconds = time.perf_counter() - test_start
-            metrics[name] = evaluate(encoded[name][:, 2], probabilities[name], threshold)
-            metrics[name]["ec_coverage"] = ec_coverage(encoded[name][:, 2], coefficients[name])
+        measurement.mark("fit_validation_s")
+        test_start = time.perf_counter()
+        test_prob = predict_probabilities(model, encoded["test"], coefficients["test"], config["batch_size"], device)
         synchronize(device)
-        timings["final_scoring_seconds"] = time.perf_counter() - scoring_start
-        timings["test_inference_seconds"] = test_seconds
-        timings["total_seconds"] = time.perf_counter() - total_start
-        peak_rss = memory.mark()
+        timings["test_inference_seconds"] = time.perf_counter() - test_start
+        test_metrics = evaluate(encoded["test"][:, 2], test_prob, threshold)
+        test_metrics["ec_coverage"] = ec_coverage(encoded["test"][:, 2], coefficients["test"])
+        measurement.mark("test_eval_s")
+    measured = measurement.record()
+    timings.update(measured["timing"])
+    timings["final_scoring_seconds"] = timings["test_eval_s"]
+    timings["total_seconds"] = timings["end_to_end_s"]
+    # Diagnostic predictions and artifact serialization are outside the timed interval.
+    probabilities = {"val": val_prob, "test": test_prob}
+    probabilities[supervision_name] = predict_probabilities(
+        model, supervision, coefficients[supervision_name], config["batch_size"], device,
+    )
+    metrics = {"test": test_metrics}
+    for name in (supervision_name, "val"):
+        metrics[name] = evaluate(encoded[name][:, 2], probabilities[name], threshold)
+        metrics[name]["ec_coverage"] = ec_coverage(encoded[name][:, 2], coefficients[name])
+
     result = {"implementation_version": __version__, "result_status": "new_reference_run_not_historical_paper_reproduction",
-              "dataset": config["dataset"], "variant": config["variant"], "protocol": split_info["protocol"],
+              "dataset": config["dataset"], "method": "SBED", "variant": config["variant"], "protocol": split_info["protocol"],
               "seeds": {k: config[k] for k in ("seed_model", "seed_forest", "seed_svd")},
               "split_files": split_info["files"], "best_epoch": best_epoch, "stopped_epoch": len(history),
               "best_validation_auc": best_auc, "selected_threshold": float(threshold), "metrics": metrics,
+              "test_edges": len(encoded["test"]), "measurement": measured,
               "timing": timings, "preprocessing": prep_info,
               "class_weights_from_supervision": {"positive": float(wpos), "negative": float(wneg), "enabled": config["class_weighted"]},
               "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
-              "memory": {"peak_cpu_rss_bytes": peak_rss, "preprocessing_peak_cpu_rss_bytes": preprocessing_peak,
-                         "cpu_measurement": "process RSS sampled every 10 ms, includes runtime baseline",
-                         "peak_gpu_allocated_bytes": int(torch.cuda.max_memory_allocated(device)) if device.type == "cuda" else None,
-                         "peak_gpu_reserved_bytes": int(torch.cuda.max_memory_reserved(device)) if device.type == "cuda" else None},
-              "timing_scope": "preprocessing, model setup, training/validation and final scoring; input loading and output serialization excluded",
-              "environment": versions(), "config": config}
+              "memory": {**measured["memory"], "preprocessing_peak_cpu_rss_bytes": preprocessing_peak},
+              "timing_scope": "setup, fit/validation/checkpoint restoration and full test evaluation",
+              "environment": measured["environment"]["software"], "config": config}
     # Serialization is outside the measured total runtime.
     write_json(output / "config_resolved.json", config)
     write_json(output / "run_metrics.json", result)

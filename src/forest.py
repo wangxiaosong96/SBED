@@ -41,23 +41,33 @@ def double_cover(adjacency):
 
 
 def sample_equilibrium(adjacency, samples, seed, max_walk_steps=None):
-    """Estimate raw Q=(I+L_signed)^-1, BEFORE any Top-K.
+    """Return the raw equilibrium estimate and metadata for one budget."""
+    return next(sample_equilibrium_prefixes(adjacency, (samples,), seed, max_walk_steps))
+
+
+def sample_equilibrium_prefixes(adjacency, budgets, seed, max_walk_steps=None):
+    """Yield raw estimates at ascending budgets from one forest sequence.
 
     Unit root weights give killing probability 1/(degree+1). Last-exit pointers
     implement loop erasure as in the upstream sampler. Samples are sequential,
     each with one signed root observation per original node. No truncation or
     post-normalization is performed. A safety limit raises instead of biasing Q.
     """
-    if int(samples) != samples or samples <= 0:
-        raise ValueError("samples must be a positive integer")
+    budgets = tuple(budgets)
+    if not budgets or any(int(size) != size or size <= 0 for size in budgets):
+        raise ValueError("Sample budgets must be positive integers")
+    targets = sorted({int(size) for size in budgets})
+    pending = iter(targets)
+    next_target = next(pending)
     started = time.perf_counter()
+    elapsed = 0.0
     lift = double_cover(adjacency)
     n = adjacency.shape[0]
     degrees = np.diff(lift.indptr)
     rng = np.random.default_rng(seed)
     counts = [{} for _ in range(n)]
     steps = 0
-    for _ in range(int(samples)):
+    for sample_count in range(1, targets[-1] + 1):
         in_forest = np.zeros(2 * n, dtype=bool)
         roots = np.full(2 * n, -1, dtype=np.int64)
         successor = np.full(2 * n, -1, dtype=np.int64)
@@ -85,18 +95,26 @@ def sample_equilibrium(adjacency, samples, seed, max_walk_steps=None):
             target, sign = root % n, 1 if root < n else -1
             row = counts[source]
             row[target] = row.get(target, 0) + sign
-    rows, cols, values = [], [], []
-    entries = sum(len(row) for row in counts)
-    for row_id, row in enumerate(counts):
-        for col_id, count in row.items():
-            if count:
-                rows.append(row_id)
-                cols.append(col_id)
-                values.append(count / float(samples))
-    estimate = sparse.coo_matrix((values, (rows, cols)), shape=(n, n)).tocsr()
-    return estimate, {"requested_samples": int(samples), "actual_samples": int(samples), "forest_seed": int(seed),
-                      "walk_steps": steps, "root_dictionary_entries": entries, "raw_nonzeros": estimate.nnz,
-                      "seconds": time.perf_counter() - started, "sampler": "sequential-rooted-forest-unit-killing"}
+        if sample_count != next_target:
+            continue
+        rows, cols, values = [], [], []
+        for row_id, row in enumerate(counts):
+            for col_id, count in row.items():
+                if count:
+                    rows.append(row_id)
+                    cols.append(col_id)
+                    values.append(count / sample_count)
+        estimate = sparse.coo_matrix((values, (rows, cols)), shape=(n, n)).tocsr()
+        entries = sum(len(row) for row in counts)
+        elapsed += time.perf_counter() - started
+        yield estimate, {
+            "requested_samples": sample_count, "actual_samples": sample_count,
+            "forest_seed": int(seed), "walk_steps": steps,
+            "root_dictionary_entries": entries, "raw_nonzeros": estimate.nnz,
+            "seconds": elapsed, "sampler": "sequential-rooted-forest-unit-killing",
+        }
+        started = time.perf_counter()
+        next_target = next(pending, None)
 
 
 def _largest(entries, k):
