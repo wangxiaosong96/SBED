@@ -100,15 +100,5 @@ The sampler is a transparent sequential Python/NumPy implementation with explici
 
 The training procedure follows Algorithm 1's one-update-per-epoch design: decoder forward calls are batched, while all corresponding autograd graphs are retained until the single backward pass. Batch size does not bound total decoder activation memory. Process RSS is sampled; GPU allocated/reserved peaks are recorded when applicable. Timing includes preprocessing, setup, training/validation and final scoring, while input loading and final serialization are excluded. Compare other methods only under a matched scope.
 
-## Attribution and documentation
-
-- [Upstream provenance and exact changes](UPSTREAM.md)
-- [Data processing and source documentation](docs/dataset_preprocessing.md)
-- [Equation-to-code mapping and limitations](docs/method_implementation.md)
-- [Experiment artifacts and reporting](docs/reproducibility.md)
-- [GitHub upload instructions in Chinese](docs/GitHub_upload_zh.md)
-- [Actual validation report](validation/VALIDATION.md)
-
-SigFJProp: Yubo Sun, Haoxin Sun, Zhongzhi Zhang, *SigFJProp: Lightweight and Scalable Signed Graph Learning via Opinion Dynamics*, DOI: https://doi.org/10.1145/3770855.3817624. Code: https://github.com/SunYubo23/SigFJProp. Inspected archive: https://doi.org/10.5281/zenodo.20485242.
-
-Newly written files are under MIT except the adapted forest module and retained upstream references, whose attribution and archive CC-BY-4.0 notice are preserved. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No benchmark-data license is granted by this repository.
+Citation
+Wang, Xiaosong & Gu, Lichuan (2026). Efficient Signed Bipartite Graph Learning via Equilibrium Dynamics. Manuscript. Thanks to SigFJProp authors; contact glc@ahau.edu.cn.
