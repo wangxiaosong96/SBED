@@ -91,22 +91,6 @@ Every training run saves:
 
 AUC uses continuous positive-sign scores. Macro-F1 uses a fixed threshold of 0.5 by default. `threshold_mode: validation_macro_f1` tunes only on the validation predictions of the selected checkpoint. Negative-class AP uses labels `1[sign=-1]` and scores `1-p`; AP is not mislabeled as trapezoidal PR-AUC. Weighted-loss scores are not claimed to be calibrated confidence estimates.
 
-## Figure 6 approximation audit
-
-```bash
-sbed audit --split-dir data/demo/shared --out-dir outputs/demo_audit --dataset synthetic_demo --samples 50 100 200 400 800 --repeats 20 --k-cross 4 --k-same 4
-sbed plot-audit --inputs outputs/demo_audit --out-dir outputs/demo_figures
-```
-
-On actual Review/Senate/House1to10 data, replace `--split-dir` and `--dataset` and use the intended K values. The dense exact computation defaults to a maximum of 2,500 nodes and fails explicitly above that limit.
-
-The audit uses the **raw unsparsified** estimator. Every off-diagonal entry is evaluated, including unsampled coefficients treated as zero; numerator and denominator both exclude the diagonal. Each sample size/repetition has an independent recorded sampling seed. The script compares empirical squared Frobenius error with the estimator-specific identity `sum_{a!=b}(r_ab-q_ab^2)/S`, writes per-repeat and aggregate CSVs, and computes coefficient magnitudes and Top-K boundary gaps. The plot reads these outputs; no reported manuscript curve values are built in. See [the method notes](docs/method_implementation.md).
-
-## Inference
-
-```bash
-sbed predict --run-dir outputs/demo --pairs data/demo/shared/test.csv --output outputs/demo_new_predictions.csv
-```
 
 The supplied candidate CSV needs `user,item`. Extra sign columns are ignored for inference. Previously unseen endpoints raise an error because this is a static transductive sign predictor, not an inductive or interaction-existence model.
 
