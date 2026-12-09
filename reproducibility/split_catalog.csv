@@ -1,0 +1,5 @@
+dataset,protocol,split_id,outer_split_id,split_dir
+Review,shared,c6-new-v1-outer-17,c6-new-v1-outer-17,splits/review/shared
+Review,disjoint,c6-new-v1-outer-17-context-29,c6-new-v1-outer-17,splits/review/disjoint
+MovieLens-1M,shared,c6-new-v1-outer-17,c6-new-v1-outer-17,splits/movielens_1m/shared
+MovieLens-1M,disjoint,c6-new-v1-outer-17-context-29,c6-new-v1-outer-17,splits/movielens_1m/disjoint

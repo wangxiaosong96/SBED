@@ -1,0 +1,50 @@
+{
+  "result_scope": "Appendix C.6 only. New splits and reference runs.",
+  "implementation_reference_commit": "247e7a379a804d4be8885044c92608367ae72ff2",
+  "executed_commit": "247e7a379a804d4be8885044c92608367ae72ff2",
+  "c6_script_sha256": "ae90ce015cde8dd5a2b49d0cbd9421aaff69f9c6599315758cca053e60d6d615",
+  "verified_disjoint_splits": 2,
+  "validated_runs": 20,
+  "required_runs": 40,
+  "datasets_prepared": [
+    "Review",
+    "MovieLens-1M"
+  ],
+  "table_dataset_protocols": [
+    "Review:disjoint",
+    "Review:shared"
+  ],
+  "pending_run_dirs": [
+    "runs/movielens_1m/shared/full/repeat_01",
+    "runs/movielens_1m/shared/no_ec/repeat_01",
+    "runs/movielens_1m/shared/full/repeat_02",
+    "runs/movielens_1m/shared/no_ec/repeat_02",
+    "runs/movielens_1m/shared/full/repeat_03",
+    "runs/movielens_1m/shared/no_ec/repeat_03",
+    "runs/movielens_1m/shared/full/repeat_04",
+    "runs/movielens_1m/shared/no_ec/repeat_04",
+    "runs/movielens_1m/shared/full/repeat_05",
+    "runs/movielens_1m/shared/no_ec/repeat_05",
+    "runs/movielens_1m/disjoint/full/repeat_01",
+    "runs/movielens_1m/disjoint/no_ec/repeat_01",
+    "runs/movielens_1m/disjoint/full/repeat_02",
+    "runs/movielens_1m/disjoint/no_ec/repeat_02",
+    "runs/movielens_1m/disjoint/full/repeat_03",
+    "runs/movielens_1m/disjoint/no_ec/repeat_03",
+    "runs/movielens_1m/disjoint/full/repeat_04",
+    "runs/movielens_1m/disjoint/no_ec/repeat_04",
+    "runs/movielens_1m/disjoint/full/repeat_05",
+    "runs/movielens_1m/disjoint/no_ec/repeat_05"
+  ],
+  "export_software": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "scikit-learn": "1.8.0",
+    "torch": "2.9.1+cpu",
+    "PyYAML": "6.0.3",
+    "psutil": "7.2.2",
+    "matplotlib": "3.10.8"
+  }
+}
